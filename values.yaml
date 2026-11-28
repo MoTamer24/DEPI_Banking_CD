@@ -1,0 +1,41 @@
+image:
+  repository: ghcr.io/<YOUR_GITHUB_USERNAME>/banking-api
+  tag: "REPLACE_WITH_SHORT_SHA"
+  pullPolicy: IfNotPresent
+
+# If GHCR is PRIVATE: imagePullSecrets: [{ name: ghcr-pull-secret }]
+imagePullSecrets: []
+
+api:
+  name: banking-api
+  replicaCount: 1            # keep at 1 while migrations run on startup
+  port: 8080
+  autoMigrate: true
+  existingSecret: banking-api-secret   # keys: ConnectionStrings__Default, Jwt__Key
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { memory: 512Mi }
+  securityContext:
+    runAsUser: 1654          # 'app' user in .NET 8+ images
+    runAsGroup: 1654
+
+postgres:
+  name: banking-postgres
+  image: postgres:16.6-alpine
+  database: banking
+  user: postgres
+  existingSecret: banking-postgres-secret   # key: POSTGRES_PASSWORD
+  storage:
+    className: local-path
+    size: 2Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { memory: 256Mi }
+
+ingress:
+  enabled: false
+  className: traefik
+  host: bank.example.com
+  path: /api
+  clusterIssuer: ""          # e.g. letsencrypt-prod (issue 08)
+  tlsSecretName: banking-api-tls
