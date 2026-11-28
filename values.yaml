@@ -1,6 +1,6 @@
 image:
-  repository: ghcr.io/<YOUR_GITHUB_USERNAME>/banking-api
-  tag: "REPLACE_WITH_SHORT_SHA"
+  repository: ghcr.io/motamer24/banking-api
+  tag: "latest"
   pullPolicy: IfNotPresent
 
 # If GHCR is PRIVATE: imagePullSecrets: [{ name: ghcr-pull-secret }]
