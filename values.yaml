@@ -1,41 +1,137 @@
-image:
-  repository: ghcr.io/motamer24/banking-api
-  tag: "latest"
-  pullPolicy: IfNotPresent
+# Global / shared settings
+partOf: banking
 
-# If GHCR is PRIVATE: imagePullSecrets: [{ name: ghcr-pull-secret }]
+# Optional imagePullSecrets for private Docker Hub repositories
+# Example:
+# imagePullSecrets:
+#   - name: dockerhub-pull-secret
 imagePullSecrets: []
 
+# Backend API (ASP.NET Core)
 api:
   name: banking-api
   replicaCount: 1            # keep at 1 while migrations run on startup
-  port: 8080
-  autoMigrate: true
+  image:
+    repository: motamerf/banking-api
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  containerPort: 8080
+  service:
+    type: ClusterIP
+    port: 8080
+  env:
+    aspnetcoreEnvironment: Production
+    autoMigrate: true
   existingSecret: banking-api-secret   # keys: ConnectionStrings__Default, Jwt__Key
+  livenessProbe:
+    path: /health/live
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    failureThreshold: 6
+  readinessProbe:
+    path: /health/ready
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
   resources:
-    requests: { cpu: 100m, memory: 256Mi }
-    limits:   { memory: 512Mi }
-  securityContext:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  podSecurityContext:
+    runAsNonRoot: true
     runAsUser: 1654          # 'app' user in .NET 8+ images
     runAsGroup: 1654
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
 
+# Frontend Web (Nginx)
+web:
+  name: banking-web
+  replicaCount: 1
+  image:
+    repository: motamerf/banking-web
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  containerPort: 80
+  service:
+    type: ClusterIP
+    port: 80
+  env:
+    apiUpstream: "http://{{ .Values.api.name }}:{{ .Values.api.service.port }}"
+  livenessProbe:
+    path: /
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    failureThreshold: 3
+  readinessProbe:
+    path: /
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+# PostgreSQL Database
 postgres:
   name: banking-postgres
-  image: postgres:16.6-alpine
-  database: banking
+  replicaCount: 1
+  image:
+    repository: postgres
+    tag: "16.6-alpine"
+    pullPolicy: IfNotPresent
+  containerPort: 5432
+  service:
+    type: ClusterIP
+    port: 5432
+  db: banking
   user: postgres
   existingSecret: banking-postgres-secret   # key: POSTGRES_PASSWORD
+  secretKey: POSTGRES_PASSWORD
+  pgdata: /var/lib/postgresql/data/pgdata
   storage:
     className: local-path
     size: 2Gi
+    accessModes:
+      - ReadWriteOnce
+  livenessProbe:
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    failureThreshold: 3
+  readinessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
   resources:
-    requests: { cpu: 100m, memory: 128Mi }
-    limits:   { memory: 256Mi }
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
 
+# Kubernetes Ingress
 ingress:
   enabled: false
+  name: banking-ingress
   className: traefik
-  host: bank.example.com
-  path: /api
-  clusterIssuer: ""          # e.g. letsencrypt-prod (issue 08)
-  tlsSecretName: banking-api-tls
+  annotations: {}
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: bank.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+    # - secretName: banking-tls
+    #   hosts:
+    #     - bank.example.com

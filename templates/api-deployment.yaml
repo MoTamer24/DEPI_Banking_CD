@@ -4,7 +4,7 @@ metadata:
   name: {{ .Values.api.name }}
   labels:
     app.kubernetes.io/name: {{ .Values.api.name }}
-    app.kubernetes.io/part-of: banking
+    app.kubernetes.io/part-of: {{ .Values.partOf }}
 spec:
   replicas: {{ .Values.api.replicaCount }}
   selector:
@@ -14,67 +14,65 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: {{ .Values.api.name }}
-        app.kubernetes.io/part-of: banking
+        app.kubernetes.io/part-of: {{ .Values.partOf }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with .Values.api.podSecurityContext }}
       securityContext:
-        runAsNonRoot: true
-        runAsUser: {{ .Values.api.securityContext.runAsUser }}
-        runAsGroup: {{ .Values.api.securityContext.runAsGroup }}
-        seccompProfile:
-          type: RuntimeDefault
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       initContainers:
         - name: wait-for-postgres
-          image: {{ .Values.postgres.image }}
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
           command:
             - sh
             - -c
-            - until pg_isready -h {{ .Values.postgres.name }} -p 5432 -U {{ .Values.postgres.user }}; do echo "waiting for postgres"; sleep 2; done
+            - until pg_isready -h {{ .Values.postgres.name }} -p {{ .Values.postgres.service.port }} -U {{ .Values.postgres.user }}; do echo "waiting for postgres"; sleep 2; done
+          {{- with .Values.api.securityContext }}
           securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
       containers:
         - name: api
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: {{ .Values.api.port }}
+              containerPort: {{ .Values.api.containerPort }}
           env:
             - name: ASPNETCORE_URLS
-              value: "http://+:{{ .Values.api.port }}"
+              value: "http://+:{{ .Values.api.containerPort }}"
             - name: ASPNETCORE_ENVIRONMENT
-              value: Production
+              value: {{ .Values.api.env.aspnetcoreEnvironment | quote }}
             - name: AutoMigrate
-              value: {{ .Values.api.autoMigrate | quote }}
+              value: {{ .Values.api.env.autoMigrate | quote }}
           envFrom:
             - secretRef:
                 name: {{ .Values.api.existingSecret }}
           livenessProbe:
             httpGet:
-              path: /health/live
+              path: {{ .Values.api.livenessProbe.path }}
               port: http
-            initialDelaySeconds: 10
-            periodSeconds: 10
-            failureThreshold: 6
+            initialDelaySeconds: {{ .Values.api.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.api.livenessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.api.livenessProbe.failureThreshold }}
           readinessProbe:
             httpGet:
-              path: /health/ready
+              path: {{ .Values.api.readinessProbe.path }}
               port: http
-            initialDelaySeconds: 5
-            periodSeconds: 5
+            initialDelaySeconds: {{ .Values.api.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.api.readinessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.api.readinessProbe.failureThreshold }}
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}
+          {{- with .Values.api.securityContext }}
           securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
