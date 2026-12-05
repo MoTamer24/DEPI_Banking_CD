@@ -121,13 +121,13 @@ postgres:
 
 # Kubernetes Ingress
 ingress:
-  enabled: false
+  enabled: true
   name: banking-ingress
   className: traefik
   annotations: {}
     # cert-manager.io/cluster-issuer: letsencrypt-prod
   hosts:
-    - host: bank.example.com
+    - host: ""
       paths:
         - path: /
           pathType: Prefix
