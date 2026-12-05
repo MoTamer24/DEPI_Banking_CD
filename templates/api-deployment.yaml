@@ -50,6 +50,13 @@ spec:
               value: {{ .Values.api.env.aspnetcoreEnvironment | quote }}
             - name: AutoMigrate
               value: {{ .Values.api.env.autoMigrate | quote }}
+            - name: PG_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.postgres.existingSecret }}
+                  key: {{ .Values.postgres.secretKey }}
+            - name: ConnectionStrings__Default
+              value: "Host={{ .Values.postgres.name }};Port={{ .Values.postgres.service.port }};Database={{ .Values.postgres.db }};Username={{ .Values.postgres.user }};Password=$(PG_PASS)"
           envFrom:
             - secretRef:
                 name: {{ .Values.api.existingSecret }}

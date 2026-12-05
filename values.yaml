@@ -22,7 +22,7 @@ api:
   env:
     aspnetcoreEnvironment: Production
     autoMigrate: true
-  existingSecret: banking-api-secret   # keys: ConnectionStrings__Default, Jwt__Key
+  existingSecret: banking-api-secret   # key: Jwt__Key
   livenessProbe:
     path: /health/live
     initialDelaySeconds: 10
