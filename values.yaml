@@ -1,19 +1,17 @@
 # Global / shared settings
 partOf: banking
-
 # Optional imagePullSecrets for private Docker Hub repositories
 # Example:
 # imagePullSecrets:
 #   - name: dockerhub-pull-secret
 imagePullSecrets: []
-
 # Backend API (ASP.NET Core)
 api:
   name: banking-api
-  replicaCount: 1            # keep at 1 while migrations run on startup
+  replicaCount: 1 # keep at 1 while migrations run on startup
   image:
     repository: motamerf/banking-api
-    tag: "latest"
+    tag: "1"
     pullPolicy: IfNotPresent
   containerPort: 8080
   service:
@@ -22,7 +20,7 @@ api:
   env:
     aspnetcoreEnvironment: Production
     autoMigrate: true
-  existingSecret: banking-api-secret   # key: Jwt__Key
+  existingSecret: banking-api-secret # key: Jwt__Key
   livenessProbe:
     path: /health/live
     initialDelaySeconds: 10
@@ -41,7 +39,7 @@ api:
       memory: 512Mi
   podSecurityContext:
     runAsNonRoot: true
-    runAsUser: 1654          # 'app' user in .NET 8+ images
+    runAsUser: 1654 # 'app' user in .NET 8+ images
     runAsGroup: 1654
     seccompProfile:
       type: RuntimeDefault
@@ -50,14 +48,13 @@ api:
     readOnlyRootFilesystem: true
     capabilities:
       drop: ["ALL"]
-
 # Frontend Web (Nginx)
 web:
   name: banking-web
   replicaCount: 1
   image:
     repository: motamerf/banking-web
-    tag: "latest"
+    tag: "1"
     pullPolicy: IfNotPresent
   containerPort: 80
   service:
@@ -81,7 +78,6 @@ web:
       memory: 64Mi
     limits:
       memory: 128Mi
-
 # PostgreSQL Database
 postgres:
   name: banking-postgres
@@ -96,7 +92,7 @@ postgres:
     port: 5432
   db: banking
   user: postgres
-  existingSecret: banking-postgres-secret   # key: POSTGRES_PASSWORD
+  existingSecret: banking-postgres-secret # key: POSTGRES_PASSWORD
   secretKey: POSTGRES_PASSWORD
   pgdata: /var/lib/postgresql/data/pgdata
   storage:
@@ -118,20 +114,19 @@ postgres:
       memory: 128Mi
     limits:
       memory: 256Mi
-
 # Kubernetes Ingress
 ingress:
   enabled: true
   name: banking-ingress
   className: traefik
   annotations: {}
-    # cert-manager.io/cluster-issuer: letsencrypt-prod
+  # cert-manager.io/cluster-issuer: letsencrypt-prod
   hosts:
     - host: ""
       paths:
         - path: /
           pathType: Prefix
   tls: []
-    # - secretName: banking-tls
-    #   hosts:
-    #     - bank.example.com
+  # - secretName: banking-tls
+  #   hosts:
+  #     - bank.example.com
