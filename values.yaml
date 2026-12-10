@@ -54,7 +54,7 @@ web:
   replicaCount: 1
   image:
     repository: motamerf/banking-web
-    tag: "3"
+    tag: "1"
     pullPolicy: IfNotPresent
   containerPort: 80
   service:
